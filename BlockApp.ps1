@@ -25,8 +25,32 @@ function Get-ValidPath {
         }
         if (-not (Test-Path $path)) {
             Write-Host "❌ File not found! Check the path and try again." -ForegroundColor Red
+            continue
         }
-    } while (-not (Test-Path $path))
+        
+        # If it's a shortcut (.lnk), resolve it to the target .exe
+        if ($path -like "*.lnk") {
+            try {
+                $shell = New-Object -ComObject WScript.Shell
+                $shortcut = $shell.CreateShortcut($path)
+                $targetPath = $shortcut.TargetPath
+                
+                if ([string]::IsNullOrEmpty($targetPath) -or -not (Test-Path $targetPath)) {
+                    Write-Host "❌ Shortcut target not found! Enter the .exe path directly." -ForegroundColor Red
+                    continue
+                }
+                
+                Write-Host "🔗 Shortcut resolved to: $targetPath" -ForegroundColor Green
+                $path = $targetPath
+                break
+            } catch {
+                Write-Host "❌ Could not resolve shortcut: $($_.Exception.Message)" -ForegroundColor Red
+                continue
+            }
+        } else {
+            break
+        }
+    } while ($true)
     
     return $path
 }
